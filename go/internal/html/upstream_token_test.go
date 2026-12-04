@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"io"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 )
