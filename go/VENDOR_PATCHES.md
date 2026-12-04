@@ -1,8 +1,8 @@
 # Local HTML parser changes
 
 Bundled parser source base: golang.org/x/net v0.55.0.
-The separate atom dependency is now golang.org/x/net v0.58.0, pinned by
-go.mod/go.sum; its atom sources are unchanged between these two versions.
+The atom package is imported from golang.org/x/net v0.63.0, pinned in
+go.mod and go.sum.
 The HTML parser sources are retained under internal/html with upstream copyright,
 LICENSE and PATENTS; atom remains an ordinary x/net dependency. This internal
 package ensures consumers of the module receive the patches: Go ignores a
@@ -48,7 +48,7 @@ text tokens allocate over 50 MiB; afterwards the same tests require escaped
 foreign raw text and at most 5 MiB for each coalescing workload. Keep these tests
 and the full strict extraction/readerability corpus when refreshing this copy.
 
-The Go module keeps Go 1.25 compatibility: x/net v0.59.0 and later require Go 1.26.
+The Go module declares Go 1.26, the minimum required by x/net v0.63.0.
 `govulncheck` sees the atom import but cannot associate this renamed bundled
 parser with upstream advisories. A zero reachable-symbol result is therefore
 not evidence that copied parser sources need no maintenance.

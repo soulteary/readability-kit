@@ -1,8 +1,7 @@
 # Bundled HTML parser
 
 Bundled source: golang.org/x/net/html at v0.55.0. The separately imported atom
-package is pinned to x/net v0.58.0 by go.mod/go.sum; its sources are unchanged
-between these versions.
+package is pinned to x/net v0.63.0 in go.mod and go.sum.
 Original LICENSE and PATENTS are retained in this directory. The upstream atom
 package is imported unchanged from golang.org/x/net/html/atom.
 

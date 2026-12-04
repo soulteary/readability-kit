@@ -6,7 +6,7 @@ repository’s locked JavaScript
 extraction and readerability corpus. Compatibility is measured for that corpus,
 not promised for every possible HTML document. See [compatibility status](../docs/GO_COMPATIBILITY.md).
 
-Requires Go 1.25 or later. From this directory:
+Requires Go 1.26 or later. From this directory:
 
 ```sh
 go test ./...

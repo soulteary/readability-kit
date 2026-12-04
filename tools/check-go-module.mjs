@@ -9,7 +9,7 @@ import {spawnSync} from 'node:child_process';
 const root=fileURLToPath(new URL('../go/',import.meta.url));
 const temp=await mkdtemp(join(tmpdir(),'readability-go-consumer-'));
 try {
- await writeFile(join(temp,'go.mod'),`module readability-consumer\n\ngo 1.25.0\n\nrequire github.com/soulteary/readability-kit/go v0.0.0\n\nreplace github.com/soulteary/readability-kit/go => ${JSON.stringify(root.replaceAll('\\','/'))}\n`);
+ await writeFile(join(temp,'go.mod'),`module readability-consumer\n\ngo 1.26.0\n\nrequire github.com/soulteary/readability-kit/go v0.0.0\n\nreplace github.com/soulteary/readability-kit/go => ${JSON.stringify(root.replaceAll('\\','/'))}\n`);
  await writeFile(join(temp,'main.go'),`package main
 import (
  "context"
