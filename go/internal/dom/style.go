@@ -81,15 +81,15 @@ func cssDeclarations(style string) []string {
 			}
 			continue
 		}
-		if c == '/' && i+1 < len(style) && style[i+1] == '*' {
-			end := strings.Index(style[i+2:], "*/")
-			if end < 0 {
+		if commentEnd, ok := cssCommentEnd(style, i); ok {
+			if commentEnd < 0 {
 				break
 			}
-			i += end + 3
+			i = commentEnd
 			b.WriteByte(' ')
 			continue
 		}
+
 		switch c {
 		case '\'', '"':
 			quote = c
@@ -110,6 +110,19 @@ func cssDeclarations(style string) []string {
 	}
 	out = append(out, b.String())
 	return out
+}
+
+// cssCommentEnd returns the index of the closing slash, or -1 for an
+// unfinished comment.
+func cssCommentEnd(style string, i int) (int, bool) {
+	if style[i] != '/' || i+1 >= len(style) || style[i+1] != '*' {
+		return 0, false
+	}
+	end := strings.Index(style[i+2:], "*/")
+	if end < 0 {
+		return -1, true
+	}
+	return i + end + 3, true
 }
 
 func validDisplay(v string) bool {
