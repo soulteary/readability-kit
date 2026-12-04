@@ -1,3 +1,4 @@
 * text=auto
 vendor/** -text
 LICENSES/** -text
+go/internal/html/testdata/** -text
