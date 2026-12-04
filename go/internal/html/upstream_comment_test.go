@@ -40,7 +40,7 @@ func TestComments(t *testing.T) {
 // by U+FFFD REPLACEMENT CHARACTER).
 //
 // EOF isn't in this list. The HTML spec treats EOF as "an input character" but
-// testOneComment below breaks the loop instead.
+// expectedComment below ends the scan instead.
 //
 // 'x' represents all other "non-interesting" comment bytes.
 var interestingCommentBytes = [...]byte{
@@ -71,139 +71,7 @@ func testOneComment(t *testing.T, b []byte) {
 	gotRemainder := string(b[len(z.Raw()):])
 	gotComment := string(z.Text())
 
-	i := len("<!--")
-	wantBuffer := []byte(nil)
-loop:
-	for state := 43; ; {
-		// Consume the next input character, handling EOF.
-		if i >= len(b) {
-			break
-		}
-		nextInputCharacter := b[i]
-		i++
-
-		switch state {
-		case 43: // 13.2.5.43 Comment start state.
-			switch nextInputCharacter {
-			case '-':
-				state = 44
-			case '>':
-				break loop
-			default:
-				i-- // Reconsume.
-				state = 45
-			}
-
-		case 44: // 13.2.5.44 Comment start dash state.
-			switch nextInputCharacter {
-			case '-':
-				state = 51
-			case '>':
-				break loop
-			default:
-				wantBuffer = append(wantBuffer, '-')
-				i-- // Reconsume.
-				state = 45
-			}
-
-		case 45: // 13.2.5.45 Comment state.
-			switch nextInputCharacter {
-			case '-':
-				state = 50
-			case '<':
-				wantBuffer = append(wantBuffer, '<')
-				state = 46
-			default:
-				wantBuffer = append(wantBuffer, nextInputCharacter)
-			}
-
-		case 46: // 13.2.5.46 Comment less-than sign state.
-			switch nextInputCharacter {
-			case '!':
-				wantBuffer = append(wantBuffer, '!')
-				state = 47
-			case '<':
-				wantBuffer = append(wantBuffer, '<')
-				state = 46
-			default:
-				i-- // Reconsume.
-				state = 45
-			}
-
-		case 47: // 13.2.5.47 Comment less-than sign bang state.
-			switch nextInputCharacter {
-			case '-':
-				state = 48
-			default:
-				i-- // Reconsume.
-				state = 45
-			}
-
-		case 48: // 13.2.5.48 Comment less-than sign bang dash state.
-			switch nextInputCharacter {
-			case '-':
-				state = 49
-			default:
-				i-- // Reconsume.
-				state = 50
-			}
-
-		case 49: // 13.2.5.49 Comment less-than sign bang dash dash state.
-			switch nextInputCharacter {
-			case '>':
-				break loop
-			default:
-				i-- // Reconsume.
-				state = 51
-			}
-
-		case 50: // 13.2.5.50 Comment end dash state.
-			switch nextInputCharacter {
-			case '-':
-				state = 51
-			default:
-				wantBuffer = append(wantBuffer, '-')
-				i-- // Reconsume.
-				state = 45
-			}
-
-		case 51: // 13.2.5.51 Comment end state.
-			switch nextInputCharacter {
-			case '!':
-				state = 52
-			case '-':
-				wantBuffer = append(wantBuffer, '-')
-			case '>':
-				break loop
-			default:
-				wantBuffer = append(wantBuffer, "--"...)
-				i-- // Reconsume.
-				state = 45
-			}
-
-		case 52: // 13.2.5.52 Comment end bang state.
-			switch nextInputCharacter {
-			case '-':
-				wantBuffer = append(wantBuffer, "--!"...)
-				state = 50
-			case '>':
-				break loop
-			default:
-				wantBuffer = append(wantBuffer, "--!"...)
-				i-- // Reconsume.
-				state = 45
-			}
-
-		default:
-			t.Fatalf("input=%q: unexpected state %d", b, state)
-		}
-	}
-
-	wantRemainder := ""
-	if i < len(b) {
-		wantRemainder = string(b[i:])
-	}
-	wantComment := string(wantBuffer)
+	wantComment, wantRemainder := expectedComment(b)
 	if (gotComment != wantComment) || (gotRemainder != wantRemainder) {
 		t.Errorf("input=%q\ngot:  %q + %q\nwant: %q + %q",
 			b, gotComment, gotRemainder, wantComment, wantRemainder)
@@ -230,6 +98,53 @@ loop:
 		t.Errorf("round-trip\ngot:  %q\nwant: %q", gotComment2, suffix)
 		return
 	}
+}
+
+type commentTransition struct {
+	next  int
+	text  string
+	again bool
+}
+
+type commentState struct {
+	input map[byte]commentTransition
+	other commentTransition
+}
+
+// The transitions below are the HTML comment tokenizer for the restricted
+// test alphabet. A zero next state ends the comment.
+var commentStates = map[int]commentState{
+	43: {map[byte]commentTransition{'-': {44, "", false}, '>': {}}, commentTransition{45, "", true}},
+	44: {map[byte]commentTransition{'-': {51, "", false}, '>': {}}, commentTransition{45, "-", true}},
+	45: {map[byte]commentTransition{'-': {50, "", false}, '<': {46, "<", false}}, commentTransition{45, "x", false}},
+	46: {map[byte]commentTransition{'!': {47, "!", false}, '<': {46, "<", false}}, commentTransition{45, "", true}},
+	47: {map[byte]commentTransition{'-': {48, "", false}}, commentTransition{45, "", true}},
+	48: {map[byte]commentTransition{'-': {49, "", false}}, commentTransition{50, "", true}},
+	49: {map[byte]commentTransition{'>': {}}, commentTransition{51, "", true}},
+	50: {map[byte]commentTransition{'-': {51, "", false}}, commentTransition{45, "-", true}},
+	51: {map[byte]commentTransition{'!': {52, "", false}, '-': {51, "-", false}, '>': {}}, commentTransition{45, "--", true}},
+	52: {map[byte]commentTransition{'-': {50, "--!", false}, '>': {}}, commentTransition{45, "--!", true}},
+}
+
+func expectedComment(b []byte) (data, remaining string) {
+	var output strings.Builder
+	pos := len("<!--")
+	for state := 43; state != 0 && pos < len(b); {
+		current := commentStates[state]
+		step, ok := current.input[b[pos]]
+		if !ok {
+			step = current.other
+			if step.text == "x" {
+				step.text = string(b[pos])
+			}
+		}
+		output.WriteString(step.text)
+		if !step.again {
+			pos++
+		}
+		state = step.next
+	}
+	return output.String(), string(b[pos:])
 }
 
 // This table below summarizes the HTML-comment-related state machine from

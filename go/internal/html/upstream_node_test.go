@@ -36,33 +36,24 @@ func checkNodeConsistency(n *Node) error {
 		return nil
 	}
 
+	if err := checkParentLinks(n); err != nil {
+		return err
+	}
+	if err := checkSiblingLinks(n); err != nil {
+		return err
+	}
+	if err := checkChildLinks(n); err != nil {
+		return err
+	}
+	return compareChildDirections(n)
+}
+
+func checkParentLinks(n *Node) error {
 	nParent := 0
 	for p := n.Parent; p != nil; p = p.Parent {
 		nParent++
 		if nParent == 1e4 {
 			return fmt.Errorf("html: parent list looks like an infinite loop")
-		}
-	}
-
-	nForward := 0
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
-		nForward++
-		if nForward == 1e6 {
-			return fmt.Errorf("html: forward list of children looks like an infinite loop")
-		}
-		if c.Parent != n {
-			return fmt.Errorf("html: inconsistent child/parent relationship")
-		}
-	}
-
-	nBackward := 0
-	for c := n.LastChild; c != nil; c = c.PrevSibling {
-		nBackward++
-		if nBackward == 1e6 {
-			return fmt.Errorf("html: backward list of children looks like an infinite loop")
-		}
-		if c.Parent != n {
-			return fmt.Errorf("html: inconsistent child/parent relationship")
 		}
 	}
 
@@ -95,6 +86,10 @@ func checkNodeConsistency(n *Node) error {
 		}
 	}
 
+	return nil
+}
+
+func checkSiblingLinks(n *Node) error {
 	if n.PrevSibling != nil && n.PrevSibling.NextSibling != n {
 		return fmt.Errorf("html: inconsistent prev/next relationship")
 	}
@@ -112,6 +107,36 @@ func checkNodeConsistency(n *Node) error {
 		}
 	}
 
+	return nil
+}
+
+func checkChildLinks(n *Node) error {
+	nForward := 0
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		nForward++
+		if nForward == 1e6 {
+			return fmt.Errorf("html: forward list of children looks like an infinite loop")
+		}
+		if c.Parent != n {
+			return fmt.Errorf("html: inconsistent child/parent relationship")
+		}
+	}
+
+	nBackward := 0
+	for c := n.LastChild; c != nil; c = c.PrevSibling {
+		nBackward++
+		if nBackward == 1e6 {
+			return fmt.Errorf("html: backward list of children looks like an infinite loop")
+		}
+		if c.Parent != n {
+			return fmt.Errorf("html: inconsistent child/parent relationship")
+		}
+	}
+
+	return nil
+}
+
+func compareChildDirections(n *Node) error {
 	seen := map[*Node]bool{}
 
 	var last *Node

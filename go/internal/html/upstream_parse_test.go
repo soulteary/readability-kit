@@ -24,100 +24,97 @@ type testAttrs struct {
 	scripting           bool
 }
 
-// readParseTest reads a single test case from r.
+// readParseTest reads a single upstream tree-construction fixture.
 func readParseTest(r *bufio.Reader) (*testAttrs, error) {
-	ta := &testAttrs{scripting: true}
-	line, err := r.ReadSlice('\n')
+	line, err := r.ReadString('\n')
 	if err != nil {
 		return nil, err
 	}
-	var b []byte
-
-	// Read the HTML.
-	if string(line) != "#data\n" {
+	if line != "#data\n" {
 		return nil, fmt.Errorf(`got %q want "#data\n"`, line)
 	}
+	data, next, err := readParseSection(r, true)
+	if err != nil {
+		return nil, err
+	}
+	if next != "#errors\n" {
+		return nil, fmt.Errorf(`got %q want "#errors\n"`, next)
+	}
+	next, err = skipParseErrors(r)
+	if err != nil {
+		return nil, err
+	}
+
+	test := &testAttrs{text: strings.TrimSuffix(data, "\n"), scripting: true}
+	next, err = readParseOptions(r, test, next)
+	if err != nil {
+		return nil, err
+	}
+	if next != "#document\n" {
+		return nil, fmt.Errorf(`got %q want "#document\n"`, next)
+	}
+	test.want, err = readExpectedTree(r)
+	return test, err
+}
+
+func readParseSection(r *bufio.Reader, save bool) (string, string, error) {
+	var data strings.Builder
 	for {
-		line, err = r.ReadSlice('\n')
+		line, err := r.ReadSlice('\n')
 		if err != nil {
-			return nil, err
+			return "", "", err
 		}
 		if line[0] == '#' {
-			break
+			return data.String(), string(line), nil
 		}
-		b = append(b, line...)
+		if save {
+			data.Write(line)
+		}
 	}
-	ta.text = strings.TrimSuffix(string(b), "\n")
-	b = b[:0]
+}
 
-	// Skip the error list.
-	if string(line) != "#errors\n" {
-		return nil, fmt.Errorf(`got %q want "#errors\n"`, line)
+func skipParseErrors(r *bufio.Reader) (string, error) {
+	_, next, err := readParseSection(r, false)
+	if err == nil && next == "#new-errors\n" {
+		_, next, err = readParseSection(r, false)
 	}
-	for {
-		line, err = r.ReadSlice('\n')
-		if err != nil {
-			return nil, err
-		}
-		if line[0] == '#' {
-			break
-		}
-	}
+	return next, err
+}
 
-	// Skip the new-errors list.
-	if string(line) == "#new-errors\n" {
-		for {
-			line, err = r.ReadSlice('\n')
-			if err != nil {
-				return nil, err
-			}
-			if line[0] == '#' {
-				break
-			}
-		}
-	}
-
-	if ls := string(line); strings.HasPrefix(ls, "#script-") {
+func readParseOptions(r *bufio.Reader, test *testAttrs, next string) (string, error) {
+	if strings.HasPrefix(next, "#script-") {
 		switch {
-		case strings.HasSuffix(ls, "-on\n"):
-			ta.scripting = true
-		case strings.HasSuffix(ls, "-off\n"):
-			ta.scripting = false
+		case strings.HasSuffix(next, "-on\n"):
+			test.scripting = true
+		case strings.HasSuffix(next, "-off\n"):
+			test.scripting = false
 		default:
-			return nil, fmt.Errorf(`got %q, want "#script-on" or "#script-off"`, line)
+			return "", fmt.Errorf(`got %q, want "#script-on" or "#script-off"`, next)
 		}
-		for {
-			line, err = r.ReadSlice('\n')
-			if err != nil {
-				return nil, err
-			}
-			if line[0] == '#' {
-				break
-			}
-		}
-	}
-
-	if string(line) == "#document-fragment\n" {
-		line, err = r.ReadSlice('\n')
+		var err error
+		_, next, err = readParseSection(r, false)
 		if err != nil {
-			return nil, err
+			return "", err
 		}
-		ta.context = strings.TrimSpace(string(line))
-		line, err = r.ReadSlice('\n')
+	}
+	if next == "#document-fragment\n" {
+		line, err := r.ReadString('\n')
 		if err != nil {
-			return nil, err
+			return "", err
 		}
+		test.context = strings.TrimSpace(line)
+		return r.ReadString('\n')
 	}
+	return next, nil
+}
 
-	// Read the dump of what the parse tree should be.
-	if string(line) != "#document\n" {
-		return nil, fmt.Errorf(`got %q want "#document\n"`, line)
-	}
+func readExpectedTree(r *bufio.Reader) (string, error) {
+	var data strings.Builder
 	inQuote := false
 	for {
-		line, err = r.ReadSlice('\n')
+		line, err := r.ReadSlice('\n')
 		if err != nil && err != io.EOF {
-			return nil, err
+			return "", err
 		}
 		trimmed := bytes.Trim(line, "| \n")
 		if len(trimmed) > 0 {
@@ -131,10 +128,9 @@ func readParseTest(r *bufio.Reader) (*testAttrs, error) {
 		if len(line) == 0 || len(line) == 1 && line[0] == '\n' && !inQuote {
 			break
 		}
-		b = append(b, line...)
+		data.Write(line)
 	}
-	ta.want = string(b)
-	return ta, nil
+	return data.String(), nil
 }
 
 func dumpIndent(w io.Writer, level int) {
@@ -170,50 +166,13 @@ func dumpLevel(w io.Writer, n *Node, level int) error {
 	case DocumentNode:
 		return errors.New("unexpected DocumentNode")
 	case ElementNode:
-		if n.Namespace != "" {
-			fmt.Fprintf(w, "<%s %s>", n.Namespace, n.Data)
-		} else {
-			fmt.Fprintf(w, "<%s>", n.Data)
-		}
-		attr := sortedAttributes(n.Attr)
-		sort.Sort(attr)
-		for _, a := range attr {
-			io.WriteString(w, "\n")
-			dumpIndent(w, level)
-			if a.Namespace != "" {
-				fmt.Fprintf(w, `%s %s="%s"`, a.Namespace, a.Key, a.Val)
-			} else {
-				fmt.Fprintf(w, `%s="%s"`, a.Key, a.Val)
-			}
-		}
-		if n.Namespace == "" && n.DataAtom == atom.Template {
-			io.WriteString(w, "\n")
-			dumpIndent(w, level)
-			level++
-			io.WriteString(w, "content")
-		}
+		level = dumpElement(w, n, level)
 	case TextNode:
 		fmt.Fprintf(w, `"%s"`, n.Data)
 	case CommentNode:
 		fmt.Fprintf(w, "<!-- %s -->", n.Data)
 	case DoctypeNode:
-		fmt.Fprintf(w, "<!DOCTYPE %s", n.Data)
-		if n.Attr != nil {
-			var p, s string
-			for _, a := range n.Attr {
-				switch a.Key {
-				case "public":
-					p = a.Val
-				case "system":
-					s = a.Val
-				}
-			}
-			if p != "" || s != "" {
-				fmt.Fprintf(w, ` "%s"`, p)
-				fmt.Fprintf(w, ` "%s"`, s)
-			}
-		}
-		io.WriteString(w, ">")
+		dumpDoctype(w, n)
 	case scopeMarkerNode:
 		return errors.New("unexpected scopeMarkerNode")
 	default:
@@ -226,6 +185,52 @@ func dumpLevel(w io.Writer, n *Node, level int) error {
 		}
 	}
 	return nil
+}
+
+func dumpElement(w io.Writer, n *Node, level int) int {
+	if n.Namespace != "" {
+		fmt.Fprintf(w, "<%s %s>", n.Namespace, n.Data)
+	} else {
+		fmt.Fprintf(w, "<%s>", n.Data)
+	}
+	attr := sortedAttributes(n.Attr)
+	sort.Sort(attr)
+	for _, a := range attr {
+		io.WriteString(w, "\n")
+		dumpIndent(w, level)
+		if a.Namespace != "" {
+			fmt.Fprintf(w, `%s %s="%s"`, a.Namespace, a.Key, a.Val)
+		} else {
+			fmt.Fprintf(w, `%s="%s"`, a.Key, a.Val)
+		}
+	}
+	if n.Namespace == "" && n.DataAtom == atom.Template {
+		io.WriteString(w, "\n")
+		dumpIndent(w, level)
+		level++
+		io.WriteString(w, "content")
+	}
+	return level
+}
+
+func dumpDoctype(w io.Writer, n *Node) {
+	fmt.Fprintf(w, "<!DOCTYPE %s", n.Data)
+	if n.Attr != nil {
+		var p, s string
+		for _, a := range n.Attr {
+			switch a.Key {
+			case "public":
+				p = a.Val
+			case "system":
+				s = a.Val
+			}
+		}
+		if p != "" || s != "" {
+			fmt.Fprintf(w, ` "%s"`, p)
+			fmt.Fprintf(w, ` "%s"`, s)
+		}
+	}
+	io.WriteString(w, ">")
 }
 
 func dump(n *Node) (string, error) {
@@ -364,8 +369,13 @@ func testParseCase(text, want, context string, opts ...ParseOption) (err error) 
 		return nil
 	}
 
+	return testParseRenderRoundTrip(doc, got, opts...)
+}
+
+func testParseRenderRoundTrip(doc *Node, got string, opts ...ParseOption) error {
 	// Check that rendering and re-parsing results in an identical tree.
 	pr, pw := io.Pipe()
+	defer pr.Close()
 	go func() {
 		pw.CloseWithError(Render(pw, doc))
 	}()

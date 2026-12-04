@@ -74,7 +74,7 @@ func TestNode_Ancestors(t *testing.T) {
 	for _, size := range []int{0, 1, 2, 10, 100, 10_000} {
 		n := buildChain(size)
 		nParents := 0
-		for _ = range n.Ancestors() {
+		for range n.Ancestors() {
 			nParents++
 		}
 		if nParents != size {
