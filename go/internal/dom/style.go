@@ -133,16 +133,24 @@ func validDisplay(v string) bool {
 	}
 	parts := strings.Fields(strings.ToLower(v))
 	if len(parts) == 1 {
-		switch parts[0] {
-		case "none", "contents", "block", "inline", "run-in", "flow", "flow-root", "table", "flex", "grid", "ruby", "list-item", "inline-block", "inline-table", "inline-flex", "inline-grid", "table-row-group", "table-header-group", "table-footer-group", "table-row", "table-cell", "table-column-group", "table-column", "table-caption", "ruby-base", "ruby-text", "ruby-base-container", "ruby-text-container", "inherit", "initial", "unset", "revert", "revert-layer":
-			return true
-		}
-		return false
+		return validSingleDisplay(parts[0])
 	}
+	return validCompoundDisplay(parts)
+}
+
+func validSingleDisplay(part string) bool {
+	switch part {
+	case "none", "contents", "block", "inline", "run-in", "flow", "flow-root", "table", "flex", "grid", "ruby", "list-item", "inline-block", "inline-table", "inline-flex", "inline-grid", "table-row-group", "table-header-group", "table-footer-group", "table-row", "table-cell", "table-column-group", "table-column", "table-caption", "ruby-base", "ruby-text", "ruby-base-container", "ruby-text-container", "inherit", "initial", "unset", "revert", "revert-layer":
+		return true
+	}
+	return false
+}
+
+func validCompoundDisplay(parts []string) bool {
 	if len(parts) < 2 || len(parts) > 3 {
 		return false
 	}
-	outside, inside, list := false, false, false
+	outside, inside, list := false, "", false
 	for _, p := range parts {
 		switch p {
 		case "block", "inline", "run-in":
@@ -151,10 +159,10 @@ func validDisplay(v string) bool {
 			}
 			outside = true
 		case "flow", "flow-root", "table", "flex", "grid", "ruby":
-			if inside {
+			if inside != "" {
 				return false
 			}
-			inside = true
+			inside = p
 		case "list-item":
 			if list {
 				return false
@@ -165,14 +173,9 @@ func validDisplay(v string) bool {
 		}
 	}
 	if list {
-		for _, p := range parts {
-			if p == "table" || p == "flex" || p == "grid" || p == "ruby" {
-				return false
-			}
-		}
-		return true
+		return inside == "" || inside == "flow" || inside == "flow-root"
 	}
-	return outside && inside
+	return outside && inside != ""
 }
 
 // hasCSSVar mirrors the pinned jsdom helper's case-sensitive /^var\(/ and
