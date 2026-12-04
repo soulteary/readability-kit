@@ -16,3 +16,8 @@ do not expose parser-specific types.
 Upstream generator directives and source headers are preserved for provenance;
 do not regenerate or update sources without reapplying patches and running the
 strict differential suite. This copy does not change tokenizer security limits.
+
+The `upstream_*_test.go` files and `testdata` conformance fixtures come from
+golang.org/x/net/html v0.55.0. The tokenizer expectations for literal comment
+references follow the bundled parser's documented DOM compatibility. The
+foreign-content renderer regression is already retained in the backport tests.
