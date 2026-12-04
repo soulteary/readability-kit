@@ -52,9 +52,8 @@ rules were not changed. Targeted regression tests accompany the native fixes.
 
 ## Validation and reproducibility
 
-Local environment: macOS arm64, Apple M5, Go 1.27.1, Node 26.11.1. Go 1.25 is the
-module's declared minimum; the local run uses the coherent Homebrew installation
-because the separate gvm installation has mismatched driver/compiler versions.
+Local environment: macOS arm64, Apple M5, Go 1.27.1, Node 26.11.1. The module now requires Go 1.26 or later. The recorded local run used the
+Homebrew Go installation.
 
 From go/:
 
