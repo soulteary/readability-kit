@@ -68,16 +68,34 @@ pub(crate) fn is_probably_readable_mode(
         }
 
         score += ((text_content_length - min_content_length) as f32).sqrt();
-        if score > min_score {
-            return true;
-        }
-        false
+        score > min_score
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn readerability_requires_a_score_above_the_threshold() {
+        let single = Document::from("<p>abcde</p>");
+        let pair = Document::from("<p>abcde</p><p>abcde</p>");
+
+        for chromium_mode in [false, true] {
+            assert!(!is_probably_readable_mode(
+                &single,
+                Some(2.0),
+                Some(1),
+                chromium_mode
+            ));
+            assert!(is_probably_readable_mode(
+                &pair,
+                Some(2.0),
+                Some(1),
+                chromium_mode
+            ));
+        }
+    }
 
     #[test]
     fn readerability_counts_utf16_units_for_astral_characters() {
