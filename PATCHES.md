@@ -82,3 +82,9 @@ Prefer contributing general extraction improvements upstream. Keep integration-s
 The vendored dom_smoothie development manifest uses wasm-bindgen-test 0.3.80
 to match wasm-bindgen/CLI 0.2.130. Cargo.toml.orig retains the upstream manifest;
 this changes test tooling, not the imported extraction algorithm.
+
+The Rust adapter returns the cumulative score comparison directly in the
+[vendored readerability predicate](https://github.com/niklak/dom_smoothie/blob/51c7f93e0218e406057d5a49a0935c2bb6f62726/src/readable.rs).
+Both matching modes require the score to exceed the threshold. With a minimum
+length of 1 and threshold of 2, one five-character paragraph is insufficient
+and two such paragraphs qualify.
