@@ -6,7 +6,7 @@ repository’s locked JavaScript
 extraction and readerability corpus. Compatibility is measured for that corpus,
 not promised for every possible HTML document. See [compatibility status](../docs/GO_COMPATIBILITY.md).
 
-Consumers require Go 1.25 or later. Development and CI use Go 1.27.4.
+Consumers require Go 1.25 or later. Development and CI use Go 1.27.5.
 From this directory:
 
 ```sh
