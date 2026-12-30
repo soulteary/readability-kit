@@ -7,7 +7,17 @@ extraction and readerability corpus. Compatibility is measured for that corpus,
 not promised for every possible HTML document. See [compatibility status](../docs/GO_COMPATIBILITY.md).
 
 Consumers require Go 1.25 or later. Development and CI use Go 1.27.5.
-From this directory:
+Install the library in your Go module or install the CLI separately:
+
+```sh
+go get github.com/soulteary/readability-kit/go@v0.1.0
+go install github.com/soulteary/readability-kit/go/cmd/readability-kit@v0.1.0
+```
+
+The Git tag is `go/v0.1.0` because the module lives in the `go/` subdirectory.
+Use `v0.1.0` in Go commands.
+
+To build and test from this directory:
 
 ```sh
 go test ./...
@@ -61,7 +71,7 @@ It generates ignored go-reports/ snapshots and exits nonzero for any difference.
 Bundled internal HTML parser compatibility patches are documented in [VENDOR_PATCHES.md](VENDOR_PATCHES.md).
 The candidate command is only an offline test adapter. Runtime extraction needs
 neither Node nor the adapter. Source attribution is in [NOTICE](NOTICE), the root
-[NOTICE](../NOTICE) and [UPSTREAM.md](UPSTREAM.md). This module has not been published.
+[NOTICE](../NOTICE) and [UPSTREAM.md](UPSTREAM.md).
 
 ## Performance
 
